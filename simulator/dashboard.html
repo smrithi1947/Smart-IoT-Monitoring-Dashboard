@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart IoT Monitoring Dashboard</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 25px;
+            background: #101827;
+            color: white;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 26px;
+        }
+
+        .status {
+            padding: 10px 18px;
+            border-radius: 20px;
+            background: #166534;
+            font-weight: bold;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 18px;
+        }
+
+        .card {
+            background: #1e293b;
+            padding: 22px;
+            border-radius: 12px;
+        }
+
+        .card h3 {
+            color: #aab8cc;
+            margin-top: 0;
+        }
+
+        .value {
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        .chart-card {
+            margin-top: 22px;
+            min-height: 350px;
+        }
+
+        .message {
+            color: #aab8cc;
+            margin-top: 20px;
+        }
+
+        @media(max-width: 600px) {
+            body { padding: 15px; }
+            h1 { font-size: 21px; }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Smart IoT Monitoring Dashboard</h1>
+    <div class="status" id="machineStatus">Connecting...</div>
+</header>
+
+<div class="grid">
+
+    <div class="card">
+        <h3>Temperature</h3>
+        <div class="value" id="temperature">-- °C</div>
+    </div>
+
+    <div class="card">
+        <h3>Humidity</h3>
+        <div class="value" id="humidity">-- %</div>
+    </div>
+
+    <div class="card">
+        <h3>Gas Level</h3>
+        <div class="value" id="gas">--</div>
+    </div>
+
+    <div class="card">
+        <h3>Vibration</h3>
+        <div class="value" id="vibration">--</div>
+    </div>
+
+</div>
+
+<div class="card chart-card">
+    <h3>Sensor Monitoring History</h3>
+    <canvas id="sensorChart"></canvas>
+</div>
+
+<div class="message" id="lastUpdated">
+    Waiting for sensor data...
+</div>
+
+<script>
+    const API_URL =
+        "https://6eos96xlwc.execute-api.us-east-2.amazonaws.com/latest-data";
+
+    const labels = [];
+    const temperatureData = [];
+    const gasData = [];
+
+    const chart = new Chart(
+        document.getElementById("sensorChart"),
+        {
+            type: "line",
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: "Temperature (°C)",
+                        data: temperatureData,
+                        borderColor: "#38bdf8",
+                        tension: 0.3
+                    },
+                    {
+                        label: "Gas Level",
+                        data: gasData,
+                        borderColor: "#f59e0b",
+                        tension: 0.3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        }
+    );
+
+    async function updateDashboard() {
+        try {
+            const response = await fetch(API_URL);
+
+            if (!response.ok) {
+                throw new Error("API error: " + response.status);
+            }
+
+            const data = await response.json();
+
+            document.getElementById("temperature").textContent =
+                data.temperature + " °C";
+
+            document.getElementById("humidity").textContent =
+                data.humidity + " %";
+
+            document.getElementById("gas").textContent =
+                data.gas_level;
+
+            document.getElementById("vibration").textContent =
+                data.vibration;
+
+            const status = document.getElementById("machineStatus");
+            status.textContent = data.status;
+            status.style.background =
+                data.status === "WARNING" ? "#991b1b" : "#166534";
+
+            const time = new Date(data.timestamp).toLocaleTimeString();
+
+            labels.push(time);
+            temperatureData.push(data.temperature);
+            gasData.push(data.gas_level);
+
+            if (labels.length > 15) {
+                labels.shift();
+                temperatureData.shift();
+                gasData.shift();
+            }
+
+            chart.update();
+
+            document.getElementById("lastUpdated").textContent =
+                "Last updated: " + time;
+
+        } catch (error) {
+            document.getElementById("machineStatus").textContent =
+                "CONNECTION ERROR";
+
+            document.getElementById("lastUpdated").textContent =
+                error.message;
+        }
+    }
+
+    updateDashboard();
+    setInterval(updateDashboard, 5000);
+</script>
+
+</body>
+</html>
